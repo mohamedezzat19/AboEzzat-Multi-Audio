@@ -1,4 +1,6 @@
 name: Android Debug APK
+permissions:
+  contents: write
 on:
   push:
     branches: [ "main" ]
@@ -21,3 +23,18 @@ jobs:
         with:
           name: AboEzzat-Multi-Audio-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify APK and publish installable debug release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
+          PACKAGE_NAME="$(printf '%s\\n' "$BADGING" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+          VERSION_CODE="$(printf '%s\\n' "$BADGING" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+          test "$PACKAGE_NAME" = "com.aboezzat.multiaudio"
+          test "$VERSION_CODE" -gt 1
+          cp "$APK" AboEzzat-Multi-Audio-debug.apk
+          gh release create "debug-build-${{ github.run_number }}" AboEzzat-Multi-Audio-debug.apk \
+            --title "AboAdam Multi Audio Debug ${{ github.run_number }}" \
+            --notes "versionCode: $VERSION_CODE\\nLatest installable Android debug APK."
