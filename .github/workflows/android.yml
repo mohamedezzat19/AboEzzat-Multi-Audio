@@ -5,6 +5,12 @@ on:
   push:
     branches: [ "main" ]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish this debug build as a public GitHub Release"
+        required: false
+        default: false
+        type: boolean
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,10 +29,9 @@ jobs:
         with:
           name: AboEzzat-Multi-Audio-debug
           path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Verify APK and publish installable debug release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify APK package and version
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
@@ -35,6 +40,12 @@ jobs:
           test "$PACKAGE_NAME" = "com.aboezzat.multiaudio"
           test "$VERSION_CODE" -gt 1
           cp "$APK" AboEzzat-Multi-Audio-debug.apk
+      - name: Publish debug APK release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           gh release create "debug-build-${{ github.run_number }}" AboEzzat-Multi-Audio-debug.apk \
             --title "AboAdam Multi Audio Debug ${{ github.run_number }}" \
-            --notes "versionCode: $VERSION_CODE\\nLatest installable Android debug APK."
+            --notes "0.2.${{ github.run_number }}"
+
